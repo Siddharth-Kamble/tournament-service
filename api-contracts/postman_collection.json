@@ -1,0 +1,327 @@
+{
+  "info": {
+    "name": "Gamehok Tournament Service",
+    "description": "Complete Postman collection for the single-elimination tournament backend.\n\nImport this file into Postman:\n1. Open Postman\n2. Click Import\n3. Drop this file in\n4. All requests are ready — just update the ID variables as you go\n\nRun requests in this order:\n1. Tournament → 2. Players → 3. Teams → 4. Register → 5. Bracket → 6. Matches → 7. Standings",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",      "value": "http://localhost:8080/api/v1", "type": "string" },
+    { "key": "tournament_id", "value": "1", "type": "string" },
+    { "key": "player1_id",    "value": "1", "type": "string" },
+    { "key": "player2_id",    "value": "2", "type": "string" },
+    { "key": "player3_id",    "value": "3", "type": "string" },
+    { "key": "player4_id",    "value": "4", "type": "string" },
+    { "key": "team_id",       "value": "1", "type": "string" },
+    { "key": "match_id",      "value": "1", "type": "string" },
+    { "key": "winner_id",     "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Tournament",
+      "description": "Start here — create and manage tournaments.",
+      "item": [
+        {
+          "name": "Create Tournament — SOLO 8 players",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Spring Showdown 2025\",\n  \"description\": \"1v1 solo knockout tournament\",\n  \"format\": \"SOLO\",\n  \"maxParticipants\": 8,\n  \"game\": \"Chess\",\n  \"organizer\": \"Admin\",\n  \"registrationDeadline\": \"2025-06-01T18:00:00\",\n  \"startDate\": \"2025-06-05T10:00:00\"\n}"
+            },
+            "description": "maxParticipants must be a power of 2: 2, 4, 8, 16, 32, 64.\nAfter creating, copy the returned id into the tournament_id variable."
+          }
+        },
+        {
+          "name": "Create Tournament — TEAM 4 teams",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Team Battle Cup\",\n  \"description\": \"Team-based elimination tournament\",\n  \"format\": \"TEAM\",\n  \"maxParticipants\": 4,\n  \"game\": \"Valorant\",\n  \"organizer\": \"Admin\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Tournament by ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}"] }
+          }
+        },
+        {
+          "name": "List All Tournaments",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments"] }
+          }
+        },
+        {
+          "name": "Update Tournament — Close Registration",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REGISTRATION_CLOSED\"\n}"
+            },
+            "description": "Status values: DRAFT, REGISTRATION_OPEN, REGISTRATION_CLOSED, IN_PROGRESS, COMPLETED, CANCELLED"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Players",
+      "description": "Create player profiles. These are used for SOLO tournaments and as team members in TEAM tournaments.",
+      "item": [
+        {
+          "name": "Create Player 1 — Shadow",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/players", "host": ["localhost"], "port": "8080", "path": ["api","v1","players"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"shadow99\",\n  \"email\": \"shadow99@test.com\",\n  \"displayName\": \"Shadow\"\n}"
+            },
+            "description": "Email must be unique. Copy the returned id into player1_id."
+          }
+        },
+        {
+          "name": "Create Player 2 — Blaze",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/players", "host": ["localhost"], "port": "8080", "path": ["api","v1","players"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"blaze42\",\n  \"email\": \"blaze42@test.com\",\n  \"displayName\": \"Blaze\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Player 3 — Nova",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/players", "host": ["localhost"], "port": "8080", "path": ["api","v1","players"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"nova_x\",\n  \"email\": \"nova@test.com\",\n  \"displayName\": \"Nova\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Player 4 — Frost",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/players", "host": ["localhost"], "port": "8080", "path": ["api","v1","players"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"frost_king\",\n  \"email\": \"frost@test.com\",\n  \"displayName\": \"Frost\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Player by ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/players/{{player1_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","players","{{player1_id}}"] }
+          }
+        },
+        {
+          "name": "List All Players",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/players", "host": ["localhost"], "port": "8080", "path": ["api","v1","players"] }
+          }
+        },
+        {
+          "name": "Register Player 1 into Tournament",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/register/player/{{player1_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","register","player","{{player1_id}}"] },
+            "description": "Tournament must be format=SOLO and status=REGISTRATION_OPEN.\nPlayer cannot register twice in same tournament."
+          }
+        },
+        {
+          "name": "Register Player 2 into Tournament",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/register/player/{{player2_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","register","player","{{player2_id}}"] }
+          }
+        },
+        {
+          "name": "Register Player 3 into Tournament",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/register/player/{{player3_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","register","player","{{player3_id}}"] }
+          }
+        },
+        {
+          "name": "Register Player 4 into Tournament",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/register/player/{{player4_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","register","player","{{player4_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Teams",
+      "description": "Create teams and manage members. Used for TEAM format tournaments.\n\nIMPORTANT RULE: A player can only be in ONE team per tournament.\nIf you try to add a player who is already in another team registered in the same tournament, you will get an error.",
+      "item": [
+        {
+          "name": "Create Team Alpha with Members",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/teams", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Team Alpha\",\n  \"tag\": \"ALPH\",\n  \"captainUsername\": \"shadow99\",\n  \"memberPlayerIds\": [1, 2]\n}"
+            },
+            "description": "memberPlayerIds is optional — you can add members later.\nTeam name must be unique.\nCopy the returned id into team_id."
+          }
+        },
+        {
+          "name": "Create Team Beta",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/teams", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Team Beta\",\n  \"tag\": \"BETA\",\n  \"captainUsername\": \"nova_x\",\n  \"memberPlayerIds\": [3, 4]\n}"
+            }
+          }
+        },
+        {
+          "name": "Add Member to Team",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/teams/{{team_id}}/members/{{player3_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams","{{team_id}}","members","{{player3_id}}"] },
+            "description": "Adds player3 to the team.\n\nThis will be REJECTED if:\n- Player is already a member of this team\n- Player is already in another team registered in any tournament this team is also registered in\n\nError message will clearly tell you which tournament has the conflict."
+          }
+        },
+        {
+          "name": "Get Team by ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/teams/{{team_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams","{{team_id}}"] }
+          }
+        },
+        {
+          "name": "List All Teams",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/teams", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams"] }
+          }
+        },
+        {
+          "name": "Register Team into Tournament",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/register/team/{{team_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","register","team","{{team_id}}"] },
+            "description": "Tournament must be format=TEAM and status=REGISTRATION_OPEN.\nTeam must have at least 1 member.\n\nOne-team-per-tournament rule is enforced here:\nIf ANY member of this team is already in another team registered in this tournament,\nregistration is blocked with a clear error message showing which player caused the conflict."
+          }
+        },
+        {
+          "name": "DEMO — One-team-per-tournament rule violation",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/teams/{{team_id}}/members/{{player1_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","teams","{{team_id}}","members","{{player1_id}}"] },
+            "description": "USE THIS TO DEMO THE RULE:\nIf player1 is already in Team Alpha which is registered in tournament 1,\nand you try to add player1 to Team Beta which is also registered in tournament 1,\nthis will be blocked with error:\n\n'Cannot add player shadow99 to this team. This player is already part of another team registered in tournament ID 1. A player can only be in one team per tournament.'"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Bracket",
+      "description": "Generate and view the tournament bracket.",
+      "item": [
+        {
+          "name": "Generate Bracket",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/bracket/generate", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","bracket","generate"] },
+            "description": "Can only be called ONCE per tournament.\n\nWhat this does:\n- Randomly shuffles and seeds all participants\n- Creates all rounds and matches up front\n- Round 1 matches have actual participants\n- Future round matches have null participants until winners advance\n- BYE matches are auto-resolved if participants < maxParticipants\n- Tournament status changes to IN_PROGRESS\n\nFrom the response — note the match IDs and participant1.id / participant2.id values.\nYou will need those to set winners."
+          }
+        },
+        {
+          "name": "Get Full Bracket",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/bracket", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","bracket"] },
+            "description": "Returns all rounds and all matches with current status.\nCall this at any time to see the live bracket state."
+          }
+        },
+        {
+          "name": "Get Tournament Standings",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/tournaments/{{tournament_id}}/standings", "host": ["localhost"], "port": "8080", "path": ["api","v1","tournaments","{{tournament_id}}","standings"] },
+            "description": "Returns standings computed live from match results.\nPosition 1 = Champion, 2 = Runner-up, 3 = Semifinalist, etc.\nCan be called at any point — shows live progress."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Matches",
+      "description": "Manage individual matches — update details and set winners.",
+      "item": [
+        {
+          "name": "Get Match by ID",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "http://localhost:8080/api/v1/matches/{{match_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","matches","{{match_id}}"] },
+            "description": "Returns full match details — participants, status, scores, venue, nextMatchId."
+          }
+        },
+        {
+          "name": "Update Match — Set Venue and Schedule",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/matches/{{match_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","matches","{{match_id}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venue\": \"Arena Hall A\",\n  \"scheduledAt\": \"2025-06-05T10:00:00\",\n  \"status\": \"IN_PROGRESS\",\n  \"notes\": \"Best of 3 sets\"\n}"
+            },
+            "description": "All fields optional. Cannot update a COMPLETED or BYE match."
+          }
+        },
+        {
+          "name": "Update Match — Live Scores Only",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/matches/{{match_id}}", "host": ["localhost"], "port": "8080", "path": ["api","v1","matches","{{match_id}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scoreParticipant1\": \"2\",\n  \"scoreParticipant2\": \"1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set Match Winner",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "http://localhost:8080/api/v1/matches/{{match_id}}/winner", "host": ["localhost"], "port": "8080", "path": ["api","v1","matches","{{match_id}}","winner"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"winnerId\": {{winner_id}},\n  \"scoreParticipant1\": \"3\",\n  \"scoreParticipant2\": \"1\"\n}"
+            },
+            "description": "IMPORTANT:\nwinnerId = participant ID (NOT player ID or team ID)\nGet it from participant1.id or participant2.id in the bracket response.\n\nAfter setting winner:\n- Match status -> COMPLETED\n- Winner auto-advances to the next match\n- If this was the Final -> tournament status -> COMPLETED"
+          }
+        }
+      ]
+    }
+  ]
+}

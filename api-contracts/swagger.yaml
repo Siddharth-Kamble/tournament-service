@@ -1,0 +1,2083 @@
+openapi: 3.0.3
+info:
+  title: Gamehok Tournament Service API
+  description: |
+    Single-elimination head-to-head tournament backend.
+
+    **Typical flow:**
+    1. Create a tournament
+    2. Create players or teams
+    3. Register them into the tournament
+    4. Generate the bracket
+    5. Update match details and set winners round by round
+    6. View standings at any point
+
+    **Key rules:**
+    - `maxParticipants` must be a power of 2 (2, 4, 8, 16, 32, 64)
+    - SOLO format → register individual players
+    - TEAM format → register teams (which contain players)
+    - Bracket can only be generated once per tournament
+    - Setting a match winner automatically advances that participant to the next round
+  version: 1.0.0
+  contact:
+    name: Gamehok Engineering
+    email: engineering@gamehok.com
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+
+tags:
+  - name: Tournament
+    description: Create and manage tournaments
+  - name: Players
+    description: Create players and register them into SOLO tournaments
+  - name: Teams
+    description: Create teams and register them into TEAM tournaments
+  - name: Bracket
+    description: Generate and view the bracket, get standings
+  - name: Matches
+    description: View and manage individual matches
+
+paths:
+
+  # ─── TOURNAMENTS ────────────────────────────────────────────────────────────
+
+  /tournaments:
+    post:
+      tags: [Tournament]
+      summary: Create a tournament
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments
+
+        Creates a new tournament. Format must be SOLO (1v1 players) or TEAM (team-based).
+        maxParticipants must be a power of 2 — 2, 4, 8, 16, 32, or 64.
+        Tournament is created with status REGISTRATION_OPEN automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTournamentRequest'
+            examples:
+              soloTournament:
+                summary: SOLO tournament — 8 players
+                value:
+                  name: Spring Showdown 2025
+                  description: 1v1 solo knockout tournament
+                  format: SOLO
+                  maxParticipants: 8
+                  game: Chess
+                  organizer: Admin
+                  registrationDeadline: "2025-06-01T18:00:00"
+                  startDate: "2025-06-05T10:00:00"
+              teamTournament:
+                summary: TEAM tournament — 4 teams
+                value:
+                  name: Team Battle Cup
+                  description: 5v5 team elimination
+                  format: TEAM
+                  maxParticipants: 4
+                  game: Valorant
+                  organizer: Admin
+      responses:
+        '201':
+          description: Tournament created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTournament'
+              example:
+                success: true
+                message: Tournament created successfully
+                data:
+                  id: 1
+                  name: Spring Showdown 2025
+                  description: 1v1 solo knockout tournament
+                  format: SOLO
+                  status: REGISTRATION_OPEN
+                  maxParticipants: 8
+                  currentParticipants: 0
+                  game: Chess
+                  organizer: Admin
+                  registrationDeadline: "2025-06-01T18:00:00"
+                  startDate: "2025-06-05T10:00:00"
+                  createdAt: "2025-05-17T10:00:00"
+                timestamp: "2025-05-17T10:00:00"
+        '400':
+          description: Validation error — e.g. maxParticipants is not a power of 2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: maxParticipants must be a power of 2 (e.g. 2, 4, 8, 16, 32, 64) for single-elimination brackets.
+                timestamp: "2025-05-17T10:00:00"
+
+    get:
+      tags: [Tournament]
+      summary: List all tournaments
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments
+
+        Returns all tournaments with their current participant count.
+      responses:
+        '200':
+          description: List of all tournaments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTournamentList'
+              example:
+                success: true
+                message: Success
+                data:
+                  - id: 1
+                    name: Spring Showdown 2025
+                    format: SOLO
+                    status: REGISTRATION_OPEN
+                    maxParticipants: 8
+                    currentParticipants: 3
+                    game: Chess
+                    organizer: Admin
+                  - id: 2
+                    name: Team Battle Cup
+                    format: TEAM
+                    status: REGISTRATION_OPEN
+                    maxParticipants: 4
+                    currentParticipants: 1
+                    game: Valorant
+                    organizer: Admin
+                timestamp: "2025-05-17T10:00:00"
+
+  /tournaments/{id}:
+    get:
+      tags: [Tournament]
+      summary: Get tournament by ID
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}
+
+        Example: http://localhost:8080/api/v1/tournaments/1
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID returned when tournament was created
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Tournament details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTournament'
+              example:
+                success: true
+                message: Success
+                data:
+                  id: 1
+                  name: Spring Showdown 2025
+                  format: SOLO
+                  status: REGISTRATION_OPEN
+                  maxParticipants: 8
+                  currentParticipants: 5
+                  game: Chess
+                  organizer: Admin
+                  registrationDeadline: "2025-06-01T18:00:00"
+                  startDate: "2025-06-05T10:00:00"
+                  createdAt: "2025-05-17T10:00:00"
+                timestamp: "2025-05-17T10:00:00"
+        '404':
+          description: Tournament not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Tournament not found with id: 1
+                timestamp: "2025-05-17T10:00:00"
+
+    patch:
+      tags: [Tournament]
+      summary: Update tournament details or status
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}
+
+        Example: http://localhost:8080/api/v1/tournaments/1
+
+        All fields are optional — send only what you want to change.
+        Use this to close registration, cancel the tournament, update the name or dates, etc.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTournamentRequest'
+            examples:
+              closeRegistration:
+                summary: Close registration
+                value:
+                  status: REGISTRATION_CLOSED
+              updateNameAndDate:
+                summary: Update name and start date
+                value:
+                  name: Spring Showdown 2025 - Rescheduled
+                  startDate: "2025-06-10T10:00:00"
+              cancelTournament:
+                summary: Cancel the tournament
+                value:
+                  status: CANCELLED
+      responses:
+        '200':
+          description: Tournament updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTournament'
+              example:
+                success: true
+                message: Tournament updated successfully
+                data:
+                  id: 1
+                  name: Spring Showdown 2025
+                  status: REGISTRATION_CLOSED
+                  maxParticipants: 8
+                  currentParticipants: 8
+                timestamp: "2025-05-17T10:00:00"
+        '404':
+          description: Tournament not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Tournament not found with id: 1
+                timestamp: "2025-05-17T10:00:00"
+
+  # ─── PLAYERS ────────────────────────────────────────────────────────────────
+
+  /players:
+    post:
+      tags: [Players]
+      summary: Create a new player profile
+      description: |
+        Full URL: http://localhost:8080/api/v1/players
+
+        Creates a player account. Email must be unique across all players.
+        A player must be created before they can be registered in a tournament.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPlayerRequest'
+            examples:
+              player1:
+                summary: Player 1
+                value:
+                  username: shadow99
+                  email: shadow99@test.com
+                  displayName: Shadow
+              player2:
+                summary: Player 2
+                value:
+                  username: blaze42
+                  email: blaze42@test.com
+                  displayName: Blaze
+              player3:
+                summary: Player 3
+                value:
+                  username: nova_x
+                  email: nova@test.com
+                  displayName: Nova
+              player4:
+                summary: Player 4
+                value:
+                  username: frost_king
+                  email: frost@test.com
+                  displayName: Frost
+      responses:
+        '201':
+          description: Player created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePlayer'
+              example:
+                success: true
+                message: Player created successfully
+                data:
+                  id: 1
+                  username: shadow99
+                  email: shadow99@test.com
+                  displayName: Shadow
+                  createdAt: "2025-05-17T10:01:00"
+                timestamp: "2025-05-17T10:01:00"
+        '400':
+          description: Email already exists or validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: A player with email shadow99@test.com already exists.
+                timestamp: "2025-05-17T10:01:00"
+
+    get:
+      tags: [Players]
+      summary: List all players
+      description: |
+        Full URL: http://localhost:8080/api/v1/players
+
+        Returns all registered player profiles in the system.
+      responses:
+        '200':
+          description: List of all players
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePlayerList'
+              example:
+                success: true
+                message: Success
+                data:
+                  - id: 1
+                    username: shadow99
+                    email: shadow99@test.com
+                    displayName: Shadow
+                    createdAt: "2025-05-17T10:01:00"
+                  - id: 2
+                    username: blaze42
+                    email: blaze42@test.com
+                    displayName: Blaze
+                    createdAt: "2025-05-17T10:01:30"
+                timestamp: "2025-05-17T10:02:00"
+
+  /players/{playerId}:
+    get:
+      tags: [Players]
+      summary: Get player by ID
+      description: |
+        Full URL: http://localhost:8080/api/v1/players/{playerId}
+
+        Example: http://localhost:8080/api/v1/players/1
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          description: Player ID returned when player was created
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Player details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponsePlayer'
+              example:
+                success: true
+                message: Success
+                data:
+                  id: 1
+                  username: shadow99
+                  email: shadow99@test.com
+                  displayName: Shadow
+                  createdAt: "2025-05-17T10:01:00"
+                timestamp: "2025-05-17T10:05:00"
+        '404':
+          description: Player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Player not found with id: 1
+                timestamp: "2025-05-17T10:05:00"
+
+  /tournaments/{id}/register/player/{playerId}:
+    post:
+      tags: [Players]
+      summary: Register a solo player into a tournament
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}/register/player/{playerId}
+
+        Example: http://localhost:8080/api/v1/tournaments/1/register/player/1
+
+        Registers an existing player into a SOLO format tournament.
+
+        Validations:
+        - Tournament format must be SOLO (not TEAM)
+        - Tournament status must be REGISTRATION_OPEN
+        - Tournament must not be full (currentParticipants < maxParticipants)
+        - Player cannot register in the same tournament twice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+        - name: playerId
+          in: path
+          required: true
+          description: Player ID to register
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '201':
+          description: Player registered successfully — returns participant object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseParticipant'
+              example:
+                success: true
+                message: Player registered successfully
+                data:
+                  id: 1
+                  type: PLAYER
+                  displayName: Shadow
+                  seed: null
+                  playerId: 1
+                  teamId: null
+                  registeredAt: "2025-05-17T10:05:00"
+                timestamp: "2025-05-17T10:05:00"
+        '400':
+          description: Business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              examples:
+                alreadyRegistered:
+                  summary: Player already registered
+                  value:
+                    success: false
+                    message: Player is already registered for this tournament.
+                    timestamp: "2025-05-17T10:05:00"
+                wrongFormat:
+                  summary: Tournament is TEAM format
+                  value:
+                    success: false
+                    message: This tournament is team-based. Register a team instead.
+                    timestamp: "2025-05-17T10:05:00"
+                tournamentFull:
+                  summary: Tournament is full
+                  value:
+                    success: false
+                    message: Tournament is full. Max participants: 8
+                    timestamp: "2025-05-17T10:05:00"
+                registrationClosed:
+                  summary: Registration not open
+                  value:
+                    success: false
+                    message: Tournament registration is not open. Current status: REGISTRATION_CLOSED
+                    timestamp: "2025-05-17T10:05:00"
+        '404':
+          description: Tournament or player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Player not found with id: 1
+                timestamp: "2025-05-17T10:05:00"
+
+  # ─── TEAMS ──────────────────────────────────────────────────────────────────
+
+  /teams:
+    post:
+      tags: [Teams]
+      summary: Create a new team
+      description: |
+        Full URL: http://localhost:8080/api/v1/teams
+
+        Creates a team. Team name must be unique.
+        Members can be added at creation time via memberPlayerIds, or added later via the add member endpoint.
+        Players must already exist before they can be added as members.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTeamRequest'
+            examples:
+              withMembers:
+                summary: Create team and add members in one call
+                value:
+                  name: Team Alpha
+                  tag: ALPH
+                  captainUsername: shadow99
+                  memberPlayerIds: [1, 2, 3]
+              withoutMembers:
+                summary: Create team first, add members later
+                value:
+                  name: Team Beta
+                  tag: BETA
+                  captainUsername: blaze42
+      responses:
+        '201':
+          description: Team created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTeam'
+              example:
+                success: true
+                message: Team created successfully
+                data:
+                  id: 1
+                  name: Team Alpha
+                  tag: ALPH
+                  captainUsername: shadow99
+                  members:
+                    - playerId: 1
+                      username: shadow99
+                      displayName: Shadow
+                      role: MEMBER
+                      joinedAt: "2025-05-17T10:06:00"
+                    - playerId: 2
+                      username: blaze42
+                      displayName: Blaze
+                      role: MEMBER
+                      joinedAt: "2025-05-17T10:06:00"
+                  createdAt: "2025-05-17T10:06:00"
+                timestamp: "2025-05-17T10:06:00"
+        '400':
+          description: Team name already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: A team with name 'Team Alpha' already exists.
+                timestamp: "2025-05-17T10:06:00"
+
+    get:
+      tags: [Teams]
+      summary: List all teams
+      description: |
+        Full URL: http://localhost:8080/api/v1/teams
+
+        Returns all teams including their full member list.
+      responses:
+        '200':
+          description: List of all teams
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTeamList'
+              example:
+                success: true
+                message: Success
+                data:
+                  - id: 1
+                    name: Team Alpha
+                    tag: ALPH
+                    captainUsername: shadow99
+                    members:
+                      - playerId: 1
+                        username: shadow99
+                        displayName: Shadow
+                        role: MEMBER
+                  - id: 2
+                    name: Team Beta
+                    tag: BETA
+                    captainUsername: blaze42
+                    members: []
+                timestamp: "2025-05-17T10:07:00"
+
+  /teams/{teamId}:
+    get:
+      tags: [Teams]
+      summary: Get team by ID including full member list
+      description: |
+        Full URL: http://localhost:8080/api/v1/teams/{teamId}
+
+        Example: http://localhost:8080/api/v1/teams/1
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          description: Team ID returned when team was created
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Team details with members
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTeam'
+              example:
+                success: true
+                message: Success
+                data:
+                  id: 1
+                  name: Team Alpha
+                  tag: ALPH
+                  captainUsername: shadow99
+                  members:
+                    - playerId: 1
+                      username: shadow99
+                      displayName: Shadow
+                      role: MEMBER
+                      joinedAt: "2025-05-17T10:06:00"
+                    - playerId: 2
+                      username: blaze42
+                      displayName: Blaze
+                      role: MEMBER
+                      joinedAt: "2025-05-17T10:06:00"
+                    - playerId: 3
+                      username: nova_x
+                      displayName: Nova
+                      role: MEMBER
+                      joinedAt: "2025-05-17T10:08:00"
+                  createdAt: "2025-05-17T10:06:00"
+                timestamp: "2025-05-17T10:08:00"
+        '404':
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Team not found with id: 1
+                timestamp: "2025-05-17T10:08:00"
+
+  /teams/{teamId}/members/{playerId}:
+    post:
+      tags: [Teams]
+      summary: Add a player to a team
+      description: |
+        Full URL: http://localhost:8080/api/v1/teams/{teamId}/members/{playerId}
+
+        Example: http://localhost:8080/api/v1/teams/1/members/3
+
+        Adds an existing player to a team.
+        Player cannot be added to the same team twice.
+        Returns the updated team with full member list.
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          description: Team ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+        - name: playerId
+          in: path
+          required: true
+          description: Player ID to add as member
+          schema:
+            type: integer
+            format: int64
+          example: 3
+      responses:
+        '200':
+          description: Member added — returns updated team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTeam'
+              example:
+                success: true
+                message: Player added to team successfully
+                data:
+                  id: 1
+                  name: Team Alpha
+                  members:
+                    - playerId: 1
+                      username: shadow99
+                      displayName: Shadow
+                      role: MEMBER
+                    - playerId: 3
+                      username: nova_x
+                      displayName: Nova
+                      role: MEMBER
+                timestamp: "2025-05-17T10:08:00"
+        '400':
+          description: Player already in team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Player is already a member of this team.
+                timestamp: "2025-05-17T10:08:00"
+        '404':
+          description: Team or player not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Player not found with id: 3
+                timestamp: "2025-05-17T10:08:00"
+
+  /tournaments/{id}/register/team/{teamId}:
+    post:
+      tags: [Teams]
+      summary: Register a team into a tournament
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}/register/team/{teamId}
+
+        Example: http://localhost:8080/api/v1/tournaments/2/register/team/1
+
+        Registers an existing team into a TEAM format tournament.
+
+        Validations:
+        - Tournament format must be TEAM (not SOLO)
+        - Tournament status must be REGISTRATION_OPEN
+        - Tournament must not be full
+        - Team must have at least 1 member
+        - Team cannot register in the same tournament twice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 2
+        - name: teamId
+          in: path
+          required: true
+          description: Team ID to register
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '201':
+          description: Team registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseParticipant'
+              example:
+                success: true
+                message: Team registered successfully
+                data:
+                  id: 1
+                  type: TEAM
+                  displayName: Team Alpha
+                  seed: null
+                  playerId: null
+                  teamId: 1
+                  registeredAt: "2025-05-17T10:09:00"
+                timestamp: "2025-05-17T10:09:00"
+        '400':
+          description: Business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              examples:
+                alreadyRegistered:
+                  summary: Team already registered
+                  value:
+                    success: false
+                    message: Team is already registered for this tournament.
+                    timestamp: "2025-05-17T10:09:00"
+                wrongFormat:
+                  summary: Tournament is SOLO format
+                  value:
+                    success: false
+                    message: This tournament is for solo players. Register a player instead.
+                    timestamp: "2025-05-17T10:09:00"
+                noMembers:
+                  summary: Team has no members
+                  value:
+                    success: false
+                    message: Team must have at least one member before registering.
+                    timestamp: "2025-05-17T10:09:00"
+        '404':
+          description: Tournament or team not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Team not found with id: 1
+                timestamp: "2025-05-17T10:09:00"
+
+  # ─── BRACKET ────────────────────────────────────────────────────────────────
+
+  /tournaments/{id}/bracket/generate:
+    post:
+      tags: [Bracket]
+      summary: Generate the tournament bracket
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}/bracket/generate
+
+        Example: http://localhost:8080/api/v1/tournaments/1/bracket/generate
+
+        Can only be called ONCE per tournament. Calling it again returns an error.
+
+        What happens internally:
+        - All registered participants are randomly shuffled and assigned seeds
+        - All rounds and all matches are created up front for every round
+        - Round 1 matches are filled with actual participants immediately
+        - Future round matches (Semifinals, Final etc.) start with null participants — they fill in as winners advance
+        - If fewer participants registered than maxParticipants, BYE matches are auto-resolved
+        - Tournament status changes to IN_PROGRESS
+
+        Returns the full bracket structure with all rounds and matches.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '201':
+          description: Bracket generated — returns full bracket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBracket'
+              example:
+                success: true
+                message: Bracket generated successfully
+                data:
+                  tournamentId: 1
+                  tournamentName: Spring Showdown 2025
+                  rounds:
+                    - id: 1
+                      roundNumber: 1
+                      name: Round of 8
+                      matches:
+                        - id: 1
+                          matchNumber: 1
+                          status: SCHEDULED
+                          participant1:
+                            id: 3
+                            displayName: Nova
+                            seed: 1
+                            type: PLAYER
+                            playerId: 3
+                          participant2:
+                            id: 7
+                            displayName: Ace
+                            seed: 2
+                            type: PLAYER
+                            playerId: 7
+                          winner: null
+                          nextMatchId: 5
+                        - id: 2
+                          matchNumber: 2
+                          status: SCHEDULED
+                          participant1:
+                            id: 5
+                            displayName: Viper
+                            seed: 3
+                            type: PLAYER
+                            playerId: 5
+                          participant2:
+                            id: 1
+                            displayName: Shadow
+                            seed: 4
+                            type: PLAYER
+                            playerId: 1
+                          winner: null
+                          nextMatchId: 5
+                        - id: 3
+                          matchNumber: 3
+                          status: SCHEDULED
+                          participant1:
+                            id: 8
+                            displayName: Ghost
+                            seed: 5
+                            type: PLAYER
+                            playerId: 8
+                          participant2:
+                            id: 2
+                            displayName: Blaze
+                            seed: 6
+                            type: PLAYER
+                            playerId: 2
+                          winner: null
+                          nextMatchId: 6
+                        - id: 4
+                          matchNumber: 4
+                          status: SCHEDULED
+                          participant1:
+                            id: 4
+                            displayName: Frost
+                            seed: 7
+                            type: PLAYER
+                            playerId: 4
+                          participant2:
+                            id: 6
+                            displayName: Storm
+                            seed: 8
+                            type: PLAYER
+                            playerId: 6
+                          winner: null
+                          nextMatchId: 6
+                    - id: 2
+                      roundNumber: 2
+                      name: Semifinals
+                      matches:
+                        - id: 5
+                          matchNumber: 1
+                          status: PENDING
+                          participant1: null
+                          participant2: null
+                          winner: null
+                          nextMatchId: 7
+                        - id: 6
+                          matchNumber: 2
+                          status: PENDING
+                          participant1: null
+                          participant2: null
+                          winner: null
+                          nextMatchId: 7
+                    - id: 3
+                      roundNumber: 3
+                      name: Final
+                      matches:
+                        - id: 7
+                          matchNumber: 1
+                          status: PENDING
+                          participant1: null
+                          participant2: null
+                          winner: null
+                          nextMatchId: null
+                timestamp: "2025-05-17T10:10:00"
+        '400':
+          description: Bracket already generated or not enough participants
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              examples:
+                alreadyGenerated:
+                  summary: Bracket already exists
+                  value:
+                    success: false
+                    message: Bracket already generated for this tournament. Use GET /bracket to view it.
+                    timestamp: "2025-05-17T10:10:00"
+                notEnoughParticipants:
+                  summary: Less than 2 participants
+                  value:
+                    success: false
+                    message: Need at least 2 registered participants to generate a bracket.
+                    timestamp: "2025-05-17T10:10:00"
+        '404':
+          description: Tournament not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Tournament not found with id: 1
+                timestamp: "2025-05-17T10:10:00"
+
+  /tournaments/{id}/bracket:
+    get:
+      tags: [Bracket]
+      summary: Get the full bracket
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}/bracket
+
+        Example: http://localhost:8080/api/v1/tournaments/1/bracket
+
+        Returns all rounds and all matches with current status, participants, scores, and winners.
+        Call this at any time to see the live state of the bracket.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Full bracket with all rounds and matches
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseBracket'
+              example:
+                success: true
+                message: Success
+                data:
+                  tournamentId: 1
+                  tournamentName: Spring Showdown 2025
+                  rounds:
+                    - id: 1
+                      roundNumber: 1
+                      name: Round of 8
+                      matches:
+                        - id: 1
+                          matchNumber: 1
+                          status: COMPLETED
+                          participant1:
+                            id: 3
+                            displayName: Nova
+                          participant2:
+                            id: 7
+                            displayName: Ace
+                          winner:
+                            id: 3
+                            displayName: Nova
+                          scoreParticipant1: "3"
+                          scoreParticipant2: "1"
+                          nextMatchId: 5
+                    - id: 2
+                      roundNumber: 2
+                      name: Semifinals
+                      matches:
+                        - id: 5
+                          matchNumber: 1
+                          status: SCHEDULED
+                          participant1:
+                            id: 3
+                            displayName: Nova
+                          participant2: null
+                          winner: null
+                          nextMatchId: 7
+                timestamp: "2025-05-17T10:15:00"
+        '400':
+          description: Bracket not generated yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Bracket has not been generated yet for this tournament.
+                timestamp: "2025-05-17T10:10:00"
+        '404':
+          description: Tournament not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Tournament not found with id: 1
+                timestamp: "2025-05-17T10:10:00"
+
+  /tournaments/{id}/standings:
+    get:
+      tags: [Bracket]
+      summary: Get current tournament standings
+      description: |
+        Full URL: http://localhost:8080/api/v1/tournaments/{id}/standings
+
+        Example: http://localhost:8080/api/v1/tournaments/1/standings
+
+        Returns standings based on how far each participant progressed in the bracket.
+        Computed live from match data — can be called at any point during the tournament.
+
+        Position labels:
+        - Position 1 = Champion (winner of the Final)
+        - Position 2 = Runner-up (lost in the Final)
+        - Position 3 = Semifinalist (lost in Semifinals)
+        - Position 0 = Still active in the tournament (not yet eliminated)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Tournament ID
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Current standings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseStandings'
+              example:
+                success: true
+                message: Success
+                data:
+                  tournamentId: 1
+                  tournamentName: Spring Showdown 2025
+                  tournamentStatus: COMPLETED
+                  standings:
+                    - position: 1
+                      displayName: Ghost
+                      participantId: 8
+                      roundReached: 3
+                      roundName: Champion
+                      eliminated: false
+                    - position: 2
+                      displayName: Nova
+                      participantId: 3
+                      roundReached: 3
+                      roundName: Runner-up
+                      eliminated: true
+                    - position: 3
+                      displayName: Shadow
+                      participantId: 1
+                      roundReached: 2
+                      roundName: Semifinalist
+                      eliminated: true
+                    - position: 3
+                      displayName: Storm
+                      participantId: 6
+                      roundReached: 2
+                      roundName: Semifinalist
+                      eliminated: true
+                    - position: 5
+                      displayName: Viper
+                      participantId: 5
+                      roundReached: 1
+                      roundName: Round 1 Exit
+                      eliminated: true
+                    - position: 5
+                      displayName: Ace
+                      participantId: 7
+                      roundReached: 1
+                      roundName: Round 1 Exit
+                      eliminated: true
+                    - position: 5
+                      displayName: Blaze
+                      participantId: 2
+                      roundReached: 1
+                      roundName: Round 1 Exit
+                      eliminated: true
+                    - position: 5
+                      displayName: Frost
+                      participantId: 4
+                      roundReached: 1
+                      roundName: Round 1 Exit
+                      eliminated: true
+                timestamp: "2025-05-17T10:30:00"
+        '400':
+          description: Bracket not generated yet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Bracket has not been generated yet.
+                timestamp: "2025-05-17T10:10:00"
+        '404':
+          description: Tournament not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Tournament not found with id: 1
+                timestamp: "2025-05-17T10:10:00"
+
+  # ─── MATCHES ────────────────────────────────────────────────────────────────
+
+  /matches/{matchId}:
+    get:
+      tags: [Matches]
+      summary: Get match details by ID
+      description: |
+        Full URL: http://localhost:8080/api/v1/matches/{matchId}
+
+        Example: http://localhost:8080/api/v1/matches/1
+
+        Returns full match details — both participants, scores, status, venue, schedule, and nextMatchId.
+        Get match IDs from the bracket response.
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          description: Match ID from the bracket response
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      responses:
+        '200':
+          description: Match details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMatch'
+              example:
+                success: true
+                message: Success
+                data:
+                  id: 1
+                  roundId: 1
+                  roundNumber: 1
+                  roundName: Round of 8
+                  matchNumber: 1
+                  status: SCHEDULED
+                  participant1:
+                    id: 3
+                    displayName: Nova
+                    seed: 1
+                    type: PLAYER
+                    playerId: 3
+                  participant2:
+                    id: 7
+                    displayName: Ace
+                    seed: 2
+                    type: PLAYER
+                    playerId: 7
+                  winner: null
+                  venue: null
+                  scheduledAt: null
+                  scoreParticipant1: null
+                  scoreParticipant2: null
+                  notes: null
+                  nextMatchId: 5
+                  updatedAt: "2025-05-17T10:10:00"
+                timestamp: "2025-05-17T10:11:00"
+        '404':
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Match not found with id: 1
+                timestamp: "2025-05-17T10:11:00"
+
+    patch:
+      tags: [Matches]
+      summary: Update match details
+      description: |
+        Full URL: http://localhost:8080/api/v1/matches/{matchId}
+
+        Example: http://localhost:8080/api/v1/matches/1
+
+        Organizer uses this to set venue, schedule, status, live scores, and notes.
+        All fields are optional — send only what you want to change.
+        Cannot update a match with status COMPLETED or BYE.
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          description: Match ID from the bracket response
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMatchRequest'
+            examples:
+              setVenueAndSchedule:
+                summary: Set venue and schedule before match
+                value:
+                  venue: Arena Hall A
+                  scheduledAt: "2025-06-05T10:00:00"
+                  status: IN_PROGRESS
+                  notes: Best of 3 sets
+              updateLiveScores:
+                summary: Update live scores during match
+                value:
+                  scoreParticipant1: "2"
+                  scoreParticipant2: "1"
+      responses:
+        '200':
+          description: Match updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMatch'
+              example:
+                success: true
+                message: Match updated successfully
+                data:
+                  id: 1
+                  roundName: Round of 8
+                  matchNumber: 1
+                  status: IN_PROGRESS
+                  venue: Arena Hall A
+                  scheduledAt: "2025-06-05T10:00:00"
+                  notes: Best of 3 sets
+                  participant1:
+                    id: 3
+                    displayName: Nova
+                  participant2:
+                    id: 7
+                    displayName: Ace
+                  winner: null
+                  nextMatchId: 5
+                timestamp: "2025-05-17T10:12:00"
+        '400':
+          description: Cannot update a completed match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Cannot update details of a completed or BYE match.
+                timestamp: "2025-05-17T10:12:00"
+        '404':
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Match not found with id: 1
+                timestamp: "2025-05-17T10:12:00"
+
+  /matches/{matchId}/winner:
+    patch:
+      tags: [Matches]
+      summary: Set match winner — auto-advances winner to next round
+      description: |
+        Full URL: http://localhost:8080/api/v1/matches/{matchId}/winner
+
+        Example: http://localhost:8080/api/v1/matches/1/winner
+
+        IMPORTANT — winnerId is the PARTICIPANT ID, not the player or team ID.
+        Get participant IDs from the bracket response (participant1.id or participant2.id).
+
+        What happens after this call:
+        - Match status changes to COMPLETED
+        - Winner is automatically written into the correct slot of the next round's match
+        - If the next match now has both participants, it changes to SCHEDULED
+        - If this was the Final match, tournament status changes to COMPLETED
+        - Once set, winner cannot be changed
+
+        scoreParticipant1 and scoreParticipant2 are optional strings.
+        Use any format: "3", "21-18", "2:1" etc.
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          description: Match ID from the bracket response
+          schema:
+            type: integer
+            format: int64
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMatchWinnerRequest'
+            examples:
+              setWinnerWithScore:
+                summary: Set winner with scores
+                value:
+                  winnerId: 3
+                  scoreParticipant1: "3"
+                  scoreParticipant2: "1"
+              setWinnerNoScore:
+                summary: Set winner without scores
+                value:
+                  winnerId: 3
+      responses:
+        '200':
+          description: Winner set and bracket advanced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseMatch'
+              example:
+                success: true
+                message: Winner set and bracket advanced
+                data:
+                  id: 1
+                  roundName: Round of 8
+                  matchNumber: 1
+                  status: COMPLETED
+                  participant1:
+                    id: 3
+                    displayName: Nova
+                    seed: 1
+                  participant2:
+                    id: 7
+                    displayName: Ace
+                    seed: 2
+                  winner:
+                    id: 3
+                    displayName: Nova
+                  scoreParticipant1: "3"
+                  scoreParticipant2: "1"
+                  nextMatchId: 5
+                  updatedAt: "2025-05-17T10:13:00"
+                timestamp: "2025-05-17T10:13:00"
+        '400':
+          description: Business rule violation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              examples:
+                alreadyCompleted:
+                  summary: Match already has a winner
+                  value:
+                    success: false
+                    message: Match winner is already set.
+                    timestamp: "2025-05-17T10:13:00"
+                wrongParticipant:
+                  summary: winnerId is not a participant in this match
+                  value:
+                    success: false
+                    message: Winner must be one of the match participants. Provided ID: 999
+                    timestamp: "2025-05-17T10:13:00"
+                participantsMissing:
+                  summary: Match not ready yet
+                  value:
+                    success: false
+                    message: Both participants must be assigned before a winner can be set.
+                    timestamp: "2025-05-17T10:13:00"
+                byeMatch:
+                  summary: Cannot update a BYE match
+                  value:
+                    success: false
+                    message: BYE matches are auto-resolved and cannot be manually updated.
+                    timestamp: "2025-05-17T10:13:00"
+        '404':
+          description: Match not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseError'
+              example:
+                success: false
+                message: Match not found with id: 1
+                timestamp: "2025-05-17T10:13:00"
+
+# ─── COMPONENTS ───────────────────────────────────────────────────────────────
+
+components:
+
+  schemas:
+
+    # ── Request Schemas ───────────────────────────────────────────────────────
+
+    CreateTournamentRequest:
+      type: object
+      required: [name, format, maxParticipants, organizer]
+      properties:
+        name:
+          type: string
+          description: Name of the tournament
+          example: Spring Showdown 2025
+        description:
+          type: string
+          description: Optional description
+          example: 1v1 knockout tournament
+        format:
+          type: string
+          enum: [SOLO, TEAM]
+          description: SOLO for individual 1v1 players, TEAM for team-based
+          example: SOLO
+        maxParticipants:
+          type: integer
+          description: Must be a power of 2 — 2, 4, 8, 16, 32, or 64
+          example: 8
+        game:
+          type: string
+          description: Game being played
+          example: Chess
+        organizer:
+          type: string
+          description: Name of the organizer
+          example: Admin
+        registrationDeadline:
+          type: string
+          format: date-time
+          description: Optional deadline for registration
+          example: "2025-06-01T18:00:00"
+        startDate:
+          type: string
+          format: date-time
+          description: Optional planned start date
+          example: "2025-06-05T10:00:00"
+
+    UpdateTournamentRequest:
+      type: object
+      description: All fields optional — send only what you want to change
+      properties:
+        name:
+          type: string
+          example: Updated Tournament Name
+        description:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, REGISTRATION_OPEN, REGISTRATION_CLOSED, IN_PROGRESS, COMPLETED, CANCELLED]
+          example: REGISTRATION_CLOSED
+        registrationDeadline:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+
+    RegisterPlayerRequest:
+      type: object
+      required: [username, email]
+      properties:
+        username:
+          type: string
+          example: shadow99
+        email:
+          type: string
+          format: email
+          description: Must be unique across all players
+          example: shadow99@test.com
+        displayName:
+          type: string
+          description: Optional display name shown in bracket
+          example: Shadow
+
+    CreateTeamRequest:
+      type: object
+      required: [name, captainUsername]
+      properties:
+        name:
+          type: string
+          description: Must be unique across all teams
+          example: Team Alpha
+        tag:
+          type: string
+          description: Short team tag shown in bracket
+          maxLength: 8
+          example: ALPH
+        captainUsername:
+          type: string
+          description: Username of the team captain
+          example: shadow99
+        memberPlayerIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: Optional list of player IDs to add as members immediately
+          example: [1, 2, 3]
+
+    UpdateMatchRequest:
+      type: object
+      description: All fields optional — send only what you want to change
+      properties:
+        venue:
+          type: string
+          description: Location where the match is played
+          example: Arena Hall A
+        scheduledAt:
+          type: string
+          format: date-time
+          description: Scheduled date and time for the match
+          example: "2025-06-05T10:00:00"
+        status:
+          type: string
+          enum: [PENDING, SCHEDULED, IN_PROGRESS]
+          description: Match status — do not set COMPLETED here, use the /winner endpoint
+          example: IN_PROGRESS
+        scoreParticipant1:
+          type: string
+          description: Score for participant 1 — any string format
+          example: "3"
+        scoreParticipant2:
+          type: string
+          description: Score for participant 2 — any string format
+          example: "1"
+        notes:
+          type: string
+          description: Optional organizer notes
+          example: Best of 3 sets
+
+    UpdateMatchWinnerRequest:
+      type: object
+      required: [winnerId]
+      properties:
+        winnerId:
+          type: integer
+          format: int64
+          description: |
+            PARTICIPANT ID of the winner — not the player or team ID.
+            Must be either participant1.id or participant2.id from the match.
+            Get these from GET /api/v1/matches/{matchId} or GET /api/v1/tournaments/{id}/bracket
+          example: 3
+        scoreParticipant1:
+          type: string
+          description: Final score for participant 1
+          example: "3"
+        scoreParticipant2:
+          type: string
+          description: Final score for participant 2
+          example: "1"
+
+    # ── Response Data Schemas ─────────────────────────────────────────────────
+
+    TournamentData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        name:
+          type: string
+          example: Spring Showdown 2025
+        description:
+          type: string
+        format:
+          type: string
+          enum: [SOLO, TEAM]
+          example: SOLO
+        status:
+          type: string
+          enum: [DRAFT, REGISTRATION_OPEN, REGISTRATION_CLOSED, IN_PROGRESS, COMPLETED, CANCELLED]
+          example: REGISTRATION_OPEN
+        maxParticipants:
+          type: integer
+          example: 8
+        currentParticipants:
+          type: integer
+          example: 5
+        game:
+          type: string
+          example: Chess
+        organizer:
+          type: string
+          example: Admin
+        registrationDeadline:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    PlayerData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        username:
+          type: string
+          example: shadow99
+        email:
+          type: string
+          example: shadow99@test.com
+        displayName:
+          type: string
+          example: Shadow
+        createdAt:
+          type: string
+          format: date-time
+
+    TeamMemberData:
+      type: object
+      properties:
+        playerId:
+          type: integer
+          format: int64
+          example: 1
+        username:
+          type: string
+          example: shadow99
+        displayName:
+          type: string
+          example: Shadow
+        role:
+          type: string
+          example: MEMBER
+        joinedAt:
+          type: string
+          format: date-time
+
+    TeamData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        name:
+          type: string
+          example: Team Alpha
+        tag:
+          type: string
+          example: ALPH
+        captainUsername:
+          type: string
+          example: shadow99
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamMemberData'
+        createdAt:
+          type: string
+          format: date-time
+
+    ParticipantData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: PARTICIPANT ID — use this value as winnerId when setting match results
+          example: 3
+        type:
+          type: string
+          enum: [PLAYER, TEAM]
+          example: PLAYER
+        displayName:
+          type: string
+          example: Nova
+        seed:
+          type: integer
+          description: Assigned at bracket generation. null before bracket is generated.
+          example: 1
+        playerId:
+          type: integer
+          format: int64
+          description: Set for SOLO participants. null for TEAM participants.
+          example: 3
+        teamId:
+          type: integer
+          format: int64
+          description: Set for TEAM participants. null for SOLO participants.
+          example: null
+        registeredAt:
+          type: string
+          format: date-time
+
+    MatchData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        roundId:
+          type: integer
+          format: int64
+          example: 1
+        roundNumber:
+          type: integer
+          example: 1
+        roundName:
+          type: string
+          example: Round of 8
+        matchNumber:
+          type: integer
+          example: 1
+        participant1:
+          $ref: '#/components/schemas/ParticipantData'
+        participant2:
+          $ref: '#/components/schemas/ParticipantData'
+        winner:
+          $ref: '#/components/schemas/ParticipantData'
+        status:
+          type: string
+          enum: [PENDING, SCHEDULED, IN_PROGRESS, COMPLETED, BYE]
+          description: |
+            PENDING — waiting for participants to be assigned from previous round
+            SCHEDULED — both participants assigned, match not yet played
+            IN_PROGRESS — match is being played
+            COMPLETED — winner has been set
+            BYE — only one participant, auto-advanced
+          example: SCHEDULED
+        venue:
+          type: string
+          example: Arena Hall A
+        scheduledAt:
+          type: string
+          format: date-time
+        scoreParticipant1:
+          type: string
+          example: "3"
+        scoreParticipant2:
+          type: string
+          example: "1"
+        notes:
+          type: string
+          example: Best of 3 sets
+        nextMatchId:
+          type: integer
+          format: int64
+          description: ID of the match in the next round where the winner will go. null for the Final.
+          example: 5
+        updatedAt:
+          type: string
+          format: date-time
+
+    RoundData:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        roundNumber:
+          type: integer
+          example: 1
+        name:
+          type: string
+          description: Human-readable round label
+          example: Semifinals
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchData'
+
+    BracketData:
+      type: object
+      properties:
+        tournamentId:
+          type: integer
+          format: int64
+          example: 1
+        tournamentName:
+          type: string
+          example: Spring Showdown 2025
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoundData'
+
+    StandingEntry:
+      type: object
+      properties:
+        position:
+          type: integer
+          description: 1=Champion, 2=Runner-up, 3=Semifinalist. 0 means still active.
+          example: 1
+        displayName:
+          type: string
+          example: Ghost
+        participantId:
+          type: integer
+          format: int64
+          example: 8
+        roundReached:
+          type: integer
+          description: Highest round number this participant played in
+          example: 3
+        roundName:
+          type: string
+          example: Champion
+        eliminated:
+          type: boolean
+          example: false
+
+    StandingsData:
+      type: object
+      properties:
+        tournamentId:
+          type: integer
+          format: int64
+          example: 1
+        tournamentName:
+          type: string
+          example: Spring Showdown 2025
+        tournamentStatus:
+          type: string
+          enum: [DRAFT, REGISTRATION_OPEN, REGISTRATION_CLOSED, IN_PROGRESS, COMPLETED, CANCELLED]
+          example: COMPLETED
+        standings:
+          type: array
+          items:
+            $ref: '#/components/schemas/StandingEntry'
+
+    # ── API Response Wrappers ─────────────────────────────────────────────────
+
+    ApiResponseTournament:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TournamentData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseTournamentList:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TournamentData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponsePlayer:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlayerData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponsePlayerList:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayerData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseTeam:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TeamData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseTeamList:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseParticipant:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ParticipantData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseBracket:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/BracketData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseMatch:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MatchData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseStandings:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/StandingsData'
+        timestamp:
+          type: string
+          format: date-time
+
+    ApiResponseError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Tournament not found with id: 1
+        timestamp:
+          type: string
+          format: date-time
