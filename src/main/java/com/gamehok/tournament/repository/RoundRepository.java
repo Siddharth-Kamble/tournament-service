@@ -10,6 +10,5 @@ import java.util.Optional;
 @Repository
 public interface RoundRepository extends JpaRepository<Round, Long> {
     List<Round> findByTournamentIdOrderByRoundNumberAsc(Long tournamentId);
-    Optional<Round> findByTournamentIdAndRoundNumber(Long tournamentId, Integer roundNumber);
-    boolean existsByTournamentId(Long tournamentId);
+     boolean existsByTournamentId(Long tournamentId);
 }

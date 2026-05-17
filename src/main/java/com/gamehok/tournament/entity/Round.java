@@ -30,8 +30,7 @@ public class Round {
     @Column(nullable = false)
     private Integer roundNumber;
 
-    // Human-readable label, e.g. "Round of 16", "Quarterfinals", "Final"
-    private String name;
+     private String name;
 
     @OneToMany(mappedBy = "round", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

@@ -9,7 +9,6 @@ public class UpdateMatchWinnerRequest {
     @NotNull(message = "Winner participant ID is required")
     private Long winnerId;
 
-    // Optional final scores
-    private String scoreParticipant1;
+     private String scoreParticipant1;
     private String scoreParticipant2;
 }

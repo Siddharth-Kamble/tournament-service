@@ -10,8 +10,7 @@ import java.util.Optional;
 @Repository
 public interface ParticipantRepository extends JpaRepository<Participant, Long> {
     List<Participant> findByTournamentIdOrderBySeedAsc(Long tournamentId);
-    Optional<Participant> findByTournamentIdAndPlayerId(Long tournamentId, Long playerId);
-    Optional<Participant> findByTournamentIdAndTeamId(Long tournamentId, Long teamId);
+     Optional<Participant> findByTournamentIdAndTeamId(Long tournamentId, Long teamId);
     boolean existsByTournamentIdAndPlayerId(Long tournamentId, Long playerId);
     boolean existsByTournamentIdAndTeamId(Long tournamentId, Long teamId);
     long countByTournamentId(Long tournamentId);

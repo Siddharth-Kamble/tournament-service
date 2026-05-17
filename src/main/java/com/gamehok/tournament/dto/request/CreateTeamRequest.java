@@ -17,6 +17,5 @@ public class CreateTeamRequest {
     @NotBlank(message = "Captain username is required")
     private String captainUsername;
 
-    // Player IDs to add as members (optional at creation; can add later)
-    private List<Long> memberPlayerIds;
+     private List<Long> memberPlayerIds;
 }

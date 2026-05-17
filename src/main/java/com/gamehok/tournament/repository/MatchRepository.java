@@ -17,7 +17,6 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("SELECT m FROM Match m WHERE m.round.tournament.id = :tournamentId ORDER BY m.round.roundNumber, m.matchNumber")
     List<Match> findAllByTournamentId(Long tournamentId);
 
-    Optional<Match> findByRoundIdAndMatchNumber(Long roundId, Integer matchNumber);
 
     List<Match> findByRoundTournamentIdAndStatus(Long tournamentId, MatchStatus status);
 }
